@@ -44,7 +44,8 @@ jobs:
         uses: astral-sh/setup-uv@v2
         with:
           version: "latest"
-          enable-cache: true
+          # The GitHub cache API can fail before lint/tests start; correctness must not depend on it.
+          enable-cache: false
 
       - name: Install dependencies
         run: |
