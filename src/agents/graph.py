@@ -179,7 +179,11 @@ def tool_execution_node(state: CopilotState) -> Dict[str, Any]:
             "tools_used": tools_used,
             "sources": sources,
             "tool_results": [
-                {"tool": "unknown", "status": "error", "error": "Tool calls must be a list."}
+                {
+                    "tool": "unknown",
+                    "status": "error",
+                    "error": "Tool calls must be a list.",
+                }
             ],
         }
     if len(tool_calls) > MAX_TOOL_CALLS_PER_TURN:

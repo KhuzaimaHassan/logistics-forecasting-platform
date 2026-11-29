@@ -242,6 +242,7 @@ class GeminiProvider(BaseLLMProvider):
                     "type": "object",
                     "properties": {},
                 }
+
                 # Gemini's REST schema does not accept OpenAI-only schema metadata.
                 def gemini_schema(value: Any) -> Any:
                     if isinstance(value, dict):
@@ -256,12 +257,15 @@ class GeminiProvider(BaseLLMProvider):
                             if len(concrete) == 1:
                                 converted = gemini_schema(concrete[0])
                                 if isinstance(converted, dict):
-                                    converted["nullable"] = len(concrete) < len(union_options)
+                                    converted["nullable"] = len(concrete) < len(
+                                        union_options
+                                    )
                                 return converted
                         return {
                             key: gemini_schema(val)
                             for key, val in value.items()
-                            if key in {
+                            if key
+                            in {
                                 "type",
                                 "description",
                                 "format",
