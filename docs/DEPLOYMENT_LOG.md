@@ -711,3 +711,13 @@ passed all nine checks, including the complete Compose suite and ARM64 builds.
 The formerly failing dependency installation passed. Cleanup increased available
 root disk from 74G to 81G on that runner. This validates the change on that runner;
 capacity still depends on the hosted runner image and installed dependencies.
+
+## 2026-11-29 — Streamlit guardrail import boundary
+
+After the merged UI privacy change reached Streamlit Community Cloud, startup
+failed because the app runs from `ui/` and the repository root was not on
+`sys.path`, so Python could not resolve `src`. Added the repository root before
+importing the response validator. Also made agent package re-exports lazy and
+moved immutable registered-tool names into a lightweight policy module. This
+avoids loading API-only dependencies for UI history filtering and keeps one tool
+name policy for API validation and the UI.

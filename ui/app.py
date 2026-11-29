@@ -9,6 +9,7 @@ Features:
 """
 
 import os
+import sys
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -17,7 +18,13 @@ import requests
 import streamlit as st
 import streamlit.components.v1 as components
 
-from src.agents.guardrails import validate_generated_response
+# Streamlit Cloud executes this file from ``ui/``. Add the repository root so
+# the shared platform response policy can be imported without changing cwd.
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+if str(REPOSITORY_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPOSITORY_ROOT))
+
+from src.agents.guardrails import validate_generated_response  # noqa: E402
 
 # Configure page settings
 st.set_page_config(

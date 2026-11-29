@@ -71,6 +71,13 @@ internal `tools_used` state; the public chat API returns only `tool_count`, and
 the UI does not show tool names or call schemas. Errors are returned as safe
 generic messages while details remain in server logs.
 
+The Streamlit UI runs from the `ui/` directory, adds the repository root to
+Python's import path, and uses the same generated-response validator to hide
+unsafe historical assistant messages. Agent package exports are lazy-loaded,
+and the tool-name policy constants are dependency-light, so the UI can use that
+validator without installing the API's LangGraph, database, or executor
+dependencies.
+
 ## RAG knowledge base
 
 `build_knowledge_base()` assembles:
