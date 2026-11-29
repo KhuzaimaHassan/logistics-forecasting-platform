@@ -283,6 +283,19 @@ def is_tool_disclosure_request(query: str) -> bool:
     )
 
 
+def redact_internal_tool_identifiers(text: str) -> str:
+    """Remove registered function identifiers from user-visible retrieved text."""
+    redacted = str(text)
+    for name in ALLOWLISTED_TOOL_NAMES:
+        redacted = re.sub(
+            rf"(?<!\w){re.escape(name)}(?!\w)",
+            "[internal operation]",
+            redacted,
+            flags=re.IGNORECASE,
+        )
+    return redacted
+
+
 def is_in_ops_scope(query: str) -> bool:
     """Return true only when user text names a supported platform topic."""
     normalized = normalize_security_text(query)

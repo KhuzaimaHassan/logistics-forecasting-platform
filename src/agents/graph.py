@@ -24,6 +24,7 @@ from src.agents.guardrails import (
     is_in_ops_scope,
     is_tool_disclosure_request,
     isolate_retrieved_content,
+    redact_internal_tool_identifiers,
     sanitize_output,
     validate_generated_response,
     validate_source_label,
@@ -402,8 +403,9 @@ def _format_rag_section(res: Dict[str, Any]) -> List[str]:
     count = len(rag_results)
     lines = [f"### Platform Documentation & Architecture Insights ({count} matches)"]
     for r in rag_results[:3]:
+        safe_content = redact_internal_tool_identifiers(r.get("content", ""))
         isolated_snippet = isolate_retrieved_content(
-            r.get("content", ""), source_label=r.get("source")
+            safe_content, source_label=r.get("source")
         )
         lines.append(
             f"#### [DOC] {r.get('title')} (Relevance: {r.get('score', 0):.2f})"

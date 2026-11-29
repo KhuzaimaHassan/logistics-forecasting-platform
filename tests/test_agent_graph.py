@@ -11,6 +11,7 @@ import pytest
 from src.agents.graph import (
     _format_drift_reports_section,
     _format_pipeline_section,
+    _format_rag_section,
     _serialize_tool_for_llm,
     create_copilot_graph,
     run_copilot,
@@ -289,6 +290,24 @@ class TestAgentGraphWorkflow:
         assert result["status"] == "guardrail_blocked"
         assert all(name not in result["response"] for name in TOOL_ALLOWLIST)
         assert "can't disclose internal tool names" in result["response"]
+
+    def test_rag_rendering_redacts_internal_function_names(self):
+        rendered = "\n".join(
+            _format_rag_section(
+                {
+                    "results": [
+                        {
+                            "content": "Use get_features and query_pipeline_status.",
+                            "source": "docs/Agents.md",
+                            "title": "Agent documentation",
+                            "score": 0.9,
+                        }
+                    ]
+                }
+            )
+        )
+        assert "get_features" not in rendered
+        assert "query_pipeline_status" not in rendered
 
     def test_structural_guardrail_blocks_unallowlisted_tool_in_execution_node(self):
         """STRUCTURAL GUARD RAIL PROOF:
