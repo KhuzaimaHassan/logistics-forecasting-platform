@@ -720,3 +720,31 @@ observed sample entities, not hardcoded full-dataset zone161/corridor161_236.
 Use the existing zone metadata read once per rerun and available_corridors to
 choose examples, disabling unavailable examples. Name feature inspection honestly;
 the trained-model forecasts remain on Forecasts & Map. Preserve local examples.
+
+## ADR-031: Deterministic Ops Copilot input and tool-call boundaries
+
+**Date:** 2026-11-29. **Status:** Accepted.
+
+The Ops Copilot accepts user text and uses model-selected tools. Regex scans and
+model instructions alone cannot establish a security boundary, while the
+existing read-only tool design prevents the model from changing platform data.
+The providers also need equivalent system-policy and structured-tool handling
+so provider selection does not silently remove these controls.
+
+Send an explicit read-only system policy to every provider. Convert that policy
+to Gemini's `systemInstruction` field and pass/parse Gemini function declarations
+using the same registered tool schemas exposed to Groq. Normalize user text with
+Unicode NFKC and remove invisible format characters before advisory injection
+pattern matching. Reject known override, secret-exfiltration, jailbreak, SQL
+mutation, and shell-command patterns, but do not treat the regex layer as
+complete injection detection.
+
+Keep Python as the authoritative tool boundary: permit only the immutable
+read-only allowlist, cap calls per turn, require object arguments, reject unknown
+fields, validate against each Pydantic schema in strict mode, and validate RAG
+source labels before citation. Render tool-backed answers in Python and redact
+recognized credentials. Do not feed retrieved RAG text into a second model
+synthesis call. Continue to treat source labels as provenance hints rather than
+fact verification. This ADR does not claim protection from inaccurate answers,
+all possible sensitive reads, quota exhaustion, or denial of service; provider
+timeouts do not replace an end-to-end request deadline.
