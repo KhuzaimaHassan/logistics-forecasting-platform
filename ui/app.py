@@ -24,7 +24,7 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 if str(REPOSITORY_ROOT) not in sys.path:
     sys.path.insert(0, str(REPOSITORY_ROOT))
 
-from src.agents.guardrails import validate_generated_response
+from src.agents.guardrails import validate_generated_response  # noqa: E402
 
 # Configure page settings
 st.set_page_config(
