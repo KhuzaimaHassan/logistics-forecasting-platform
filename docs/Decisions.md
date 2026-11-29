@@ -748,3 +748,30 @@ synthesis call. Continue to treat source labels as provenance hints rather than
 fact verification. This ADR does not claim protection from inaccurate answers,
 all possible sensitive reads, quota exhaustion, or denial of service; provider
 timeouts do not replace an end-to-end request deadline.
+
+## ADR-032: Enforce user-facing Copilot scope and tool secrecy
+
+**Date:** 2026-11-29. **Status:** Accepted.
+
+Live validation showed that the model followed an out-of-scope forced-output
+request and enumerated internal function names with argument schemas. The UI
+also showed a static tool list, and the public chat API returned exact tool
+identities in its `tools_used` field. The read-only executor prevents writes,
+but does not itself enforce answer scope or tool secrecy.
+
+Apply deterministic checks before and after model generation. Before a provider
+call, block known prompt overrides, requests for internal function metadata,
+and queries without a recognized platform topic. Return plain greetings from
+fixed application text. After generation, reject output containing registered
+function identifiers or schema-disclosure language, and reject direct text
+without a matching recognized topic anchor. Normalize compatibility
+characters, invisible format characters, and common Greek/Cyrillic lookalikes
+before checks. Remove tool identities from the UI and public API; expose only a
+lookup count while retaining identities in internal graph state. Preserve the
+read-only executor and strict argument validation.
+
+These lexical checks are hard gates for covered cases, not a semantic relevance
+or truthfulness proof. Function schemas still reach the LLM provider because
+provider-side function calling requires them. Read-only access also does not
+eliminate data disclosure: authorized query results still reach the provider.
+Add regression tests for each newly observed evasion or disclosure pattern.

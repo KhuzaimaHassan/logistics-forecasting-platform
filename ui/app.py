@@ -4,7 +4,7 @@ Features:
 - Ops Copilot tab: conversational assistant calling FastAPI POST /agent/chat.
 - Surfaces actual provider metadata and explicitly unavailable cloud-agent states.
 - Interactive quick-action prompt chips for common operational questions.
-- Metadata inspection for tools used, sources cited, execution latency, and turn status.
+- Metadata inspection for lookup count, sources cited, execution latency, and turn status.
 - Live Map and Pipeline Observability tabs for Phase 8 extension.
 """
 
@@ -16,6 +16,8 @@ from typing import Any, Dict, List, Optional
 import requests
 import streamlit as st
 import streamlit.components.v1 as components
+
+from src.agents.guardrails import validate_generated_response
 
 # Configure page settings
 st.set_page_config(
@@ -248,15 +250,6 @@ def main():
                 "Ops Copilot is unavailable until agent access and a live provider are configured."
             )
 
-        with st.expander("Allowlisted Tools", expanded=False):
-            st.markdown("""
-                1. `get_features`: Feast Redis online store
-                2. `query_recent_predictions`: PostgreSQL predictions log
-                3. `query_pipeline_status`: PostgreSQL pipeline runs log
-                4. `search_logs_and_model_cards`: FAISS CPU vector index
-                5. `query_drift_reports`: PostgreSQL monitoring reports & drift alerts
-                """)
-
         st.markdown("---")
         if st.button("🗑️ Clear Chat History", use_container_width=True):
             st.session_state["messages"] = []
@@ -359,7 +352,15 @@ def main():
         # Render conversational message thread
         for msg in st.session_state["messages"]:
             with st.chat_message(msg["role"]):
-                st.markdown(msg["content"])
+                visible_content = msg["content"]
+                if msg["role"] == "assistant":
+                    response_is_safe, _ = validate_generated_response(visible_content)
+                    if not response_is_safe:
+                        visible_content = (
+                            "[GUARDRAIL] This earlier response was hidden because it "
+                            "did not meet the current scope and disclosure rules."
+                        )
+                st.markdown(visible_content)
                 if msg.get("metadata"):
                     meta = msg["metadata"]
                     prov = meta.get("provider", "unknown")
@@ -377,17 +378,19 @@ def main():
                         status_badge = "🟢 OK" if status == "success" else "🟡 Guarded"
                         st.caption(f"Status: **{status_badge}**")
 
-                    # Expandable tool & source metadata
-                    tools_used = meta.get("tools_used", [])
+                    # Show a count only; internal tool identities stay private.
+                    tool_count = int(
+                        meta.get("tool_count", len(meta.get("tools_used", [])))
+                    )
                     sources = meta.get("sources", [])
-                    if tools_used or sources:
+                    if tool_count or sources:
                         with st.expander(
-                            f"🔍 Inspect Tools ({len(tools_used)}) & Citations ({len(sources)})",
+                            f"🔍 Inspect Lookups ({tool_count}) & Citations ({len(sources)})",
                             expanded=False,
                         ):
-                            if tools_used:
+                            if tool_count:
                                 st.write(
-                                    f"**Allowlisted Tools Executed**: {', '.join([f'`{t}`' for t in tools_used])}"
+                                    f"**Read-only lookups performed**: {tool_count}"
                                 )
                             if sources:
                                 st.write(
@@ -432,7 +435,7 @@ def main():
                         "model_name": data.get("model_name", "unknown"),
                         "latency_ms": data.get("latency_ms", 0.0),
                         "status": data.get("status", "success"),
-                        "tools_used": data.get("tools_used", []),
+                        "tool_count": data.get("tool_count", 0),
                         "sources": data.get("sources", []),
                     }
 
@@ -450,14 +453,14 @@ def main():
                         )
                         st.caption(f"Status: **{status_badge}**")
 
-                    if meta["tools_used"] or meta["sources"]:
+                    if meta["tool_count"] or meta["sources"]:
                         with st.expander(
-                            f"🔍 Inspect Tools ({len(meta['tools_used'])}) & Citations ({len(meta['sources'])})",
+                            f"🔍 Inspect Lookups ({meta['tool_count']}) & Citations ({len(meta['sources'])})",
                             expanded=False,
                         ):
-                            if meta["tools_used"]:
+                            if meta["tool_count"]:
                                 st.write(
-                                    f"**Allowlisted Tools Executed**: {', '.join([f'`{t}`' for t in meta['tools_used']])}"
+                                    f"**Read-only lookups performed**: {meta['tool_count']}"
                                 )
                             if sources_list := meta["sources"]:
                                 st.write(

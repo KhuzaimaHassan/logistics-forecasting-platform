@@ -66,9 +66,10 @@ mock/error result rather than presenting it as live provider output.
 | `search_logs_and_model_cards(query, top_k)` | Top documentation/model/pipeline/monitoring chunks from FAISS, or a direct Markdown search fallback | Source metadata from the retrieved chunk |
 
 Database tools use fixed ORM queries, not model-generated SQL. Tool functions
-return structured dictionaries. The executor only reports successful tools in
-`tools_used`; errors are returned as safe generic messages while details remain
-in server logs.
+return structured dictionaries. Exact tool identities remain in the graph's
+internal `tools_used` state; the public chat API returns only `tool_count`, and
+the UI does not show tool names or call schemas. Errors are returned as safe
+generic messages while details remain in server logs.
 
 ## RAG knowledge base
 
@@ -99,8 +100,9 @@ answer generation in the current workflow.
 
 ## Guardrail summary
 
-- **Input pass:** normalized regex checks block several known jailbreak,
-  instruction-override, secret-exfiltration, and destructive-command patterns.
+- **Input pass:** normalized prompt-injection checks, tool-disclosure checks,
+  and a fail-closed platform-topic gate run before any provider call. Plain
+  greetings receive a fixed response without invoking a model.
 - **System prompt:** states the model's read-only role and instructs it to treat
   retrieved and user text as data, not higher-priority instructions.
 - **Tool pass:** only the five statically registered tools can execute.
@@ -109,11 +111,17 @@ answer generation in the current workflow.
   windows, row counts, entity IDs, and retrieval limits.
 - **Source pass:** source labels are derived from server-side tool identity or
   validated RAG provenance metadata; labels do not independently verify facts.
-- **Response pass:** recognized credentials are redacted. This is not a
-  general truthfulness, privacy, or safety classifier.
+- **Response pass:** direct model output must retain a topic anchor from the
+  request and must not contain registered function names or schema disclosures.
+  Credential patterns are then redacted. These lexical checks are not a
+  general truthfulness or privacy classifier.
 
-Regex and system instructions are defense in depth, not a guarantee against
-prompt injection. The primary data-integrity boundary is that the runtime has
-no write, shell, arbitrary SQL, filesystem-write, or retraining tool. Cloud
-`/agent/chat` is gated by `AGENT_API_KEY` and a configurable per-minute request
-limit. See `Security.md` for deployment gaps and operational risks.
+These hard lexical gates fail closed when a query lacks a recognized platform
+topic or a response lacks a matching topic anchor. Add new supported vocabulary
+deliberately and cover it with tests. Function schemas still reach the LLM
+provider because provider-side function calling needs them, but application
+responses, UI, and public API metadata do not expose function identities. The
+primary data-integrity boundary remains that the runtime has no write, shell,
+arbitrary SQL, filesystem-write, or retraining tool. Cloud `/agent/chat` is
+gated by `AGENT_API_KEY` and a configurable per-minute request limit. See
+`Security.md` for deployment gaps and operational risks.

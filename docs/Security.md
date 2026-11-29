@@ -25,6 +25,10 @@
 
 ### Deterministic controls
 
+- A fail-closed topic gate rejects requests without a recognized platform topic
+  before any provider call. Plain greetings receive a fixed application reply.
+  Known attempts to enumerate internal functions or schemas are blocked before
+  generation.
 - The agent has an immutable allowlist of five read-only tools. Before invoking
   a call, Python verifies the tool name, caps the number of calls per turn,
   requires argument objects, rejects unknown fields, and strictly validates
@@ -47,30 +51,37 @@
 
 - Groq and Gemini receive an explicit system policy. It defines a read-only
   role, says user and retrieved content are untrusted, limits calls to supplied
-  tools, and directs the model not to reveal hidden prompts or secrets.
-- The input is normalized with Unicode NFKC and invisible format characters
-  are removed before advisory regular-expression checks. The patterns cover
-  common instruction overrides, jailbreak phrases, secret-exfiltration asks,
-  destructive SQL, and shell commands.
+  tools, and directs the model not to reveal internal function names, schemas,
+  hidden prompts, or secrets. Function schemas still reach the provider because
+  the provider needs them to request function calls.
+- Input normalization applies Unicode NFKC, strips invisible format characters,
+  and maps common Greek/Cyrillic lookalikes before checking known instruction
+  overrides, jailbreak phrases, secret-exfiltration asks, destructive SQL,
+  shell commands, and output-only hijack requests.
 - Retrieved snippets are labelled as untrusted reference data. In the current
   graph, retrieved RAG content is rendered by Python and is not sent to a
   second LLM for final synthesis.
 - Provider calls have request timeouts (8 seconds for Groq, 10 seconds for
   Gemini) and a maximum output of 1,024 tokens.
 
-These are layered controls. Regexes can miss paraphrased or encoded attacks,
-and a system prompt cannot force a model to behave correctly. The tool allowlist
-and deterministic argument validation remain authoritative. Read-only tools can
-still disclose data that the API identity is allowed to read, and an attacker
-may still try to consume LLM quota or service capacity.
+The query scope gate and generated-response check are deterministic lexical
+rules: queries need a recognized topic, and direct model output needs a matching
+topic anchor. Responses containing registered function names or schema
+disclosure language are replaced with fixed refusal text. These checks cover
+the tested cases; they do not prove semantic relevance or factual accuracy. The
+tool allowlist and strict argument validation remain authoritative for
+execution. Read-only tools can still disclose data that the API identity is
+allowed to read, and an attacker may still try to consume LLM quota or service
+capacity.
 
 ### Response handling
 
 Tool-backed answers are rendered from structured tool results using Python
-templates rather than a second model-generation call. Direct model text and the
-rendered answer pass through credential-pattern redaction. This does not verify
-factual accuracy, prevent every possible sensitive-data disclosure, or replace
-endpoint authentication and rate limiting.
+templates rather than a second model-generation call. Direct model text and
+rendered answers pass through scope and tool-disclosure checks, then credential
+redaction. The public API and UI show a lookup count, not function identities.
+This does not verify all factual claims, prevent every possible data disclosure,
+or replace endpoint authentication and rate limiting.
 
 ## Known limits and follow-up
 

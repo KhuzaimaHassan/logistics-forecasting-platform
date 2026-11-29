@@ -88,7 +88,7 @@ Implement the LangGraph Ops Copilot agent layer for the Logistics Demand & ETA F
 - **Scope / Acceptance Criteria:**
   - Add `POST /agent/chat` endpoint in `src/serving/app.py`:
     - Request schema: `query` (str, 1-1000 chars), optional `conversation_id`, optional `history`.
-    - Response schema: `response` (str), `tools_used` (List[str]), `sources` (List[str]), `provider` (str), `latency_ms` (float), `status` (str).
+    - Current public response schema: `response` (str), `tool_count` (int; identities remain internal), `sources` (List[str]), `provider` (str), `latency_ms` (float), `status` (str). The original `tools_used` field was removed from the public API under ADR-032.
     - Error handling, timeouts, and rate limiting considerations.
   - Streamlit UI Copilot Integration in `ui/app.py`:
     - Interactive Chat tab utilizing `st.chat_message` and `st.chat_input`.
