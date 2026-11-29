@@ -217,7 +217,11 @@ class GeminiProvider(BaseLLMProvider):
         return self._model_name
 
     def _call_gemini_endpoint(
-        self, model: str, contents: List[Dict[str, Any]]
+        self,
+        model: str,
+        contents: List[Dict[str, Any]],
+        system_instruction: Optional[str] = None,
+        tools: Optional[List[Dict[str, Any]]] = None,
     ) -> requests.Response:
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -228,6 +232,58 @@ class GeminiProvider(BaseLLMProvider):
             "contents": contents,
             "generationConfig": {"temperature": 0.1, "maxOutputTokens": 1024},
         }
+        if system_instruction:
+            payload["systemInstruction"] = {"parts": [{"text": system_instruction}]}
+        if tools:
+            declarations = []
+            for tool_definition in tools:
+                function = tool_definition.get("function", {})
+                parameters = function.get("parameters") or {
+                    "type": "object",
+                    "properties": {},
+                }
+                # Gemini's REST schema does not accept OpenAI-only schema metadata.
+                def gemini_schema(value: Any) -> Any:
+                    if isinstance(value, dict):
+                        union_options = value.get("anyOf")
+                        if isinstance(union_options, list):
+                            concrete = [
+                                option
+                                for option in union_options
+                                if isinstance(option, dict)
+                                and option.get("type") != "null"
+                            ]
+                            if len(concrete) == 1:
+                                converted = gemini_schema(concrete[0])
+                                if isinstance(converted, dict):
+                                    converted["nullable"] = len(concrete) < len(union_options)
+                                return converted
+                        return {
+                            key: gemini_schema(val)
+                            for key, val in value.items()
+                            if key in {
+                                "type",
+                                "description",
+                                "format",
+                                "enum",
+                                "items",
+                                "properties",
+                                "required",
+                                "nullable",
+                            }
+                        }
+                    if isinstance(value, list):
+                        return [gemini_schema(item) for item in value]
+                    return value
+
+                declarations.append(
+                    {
+                        "name": function.get("name"),
+                        "description": function.get("description", ""),
+                        "parameters": gemini_schema(parameters),
+                    }
+                )
+            payload["tools"] = [{"functionDeclarations": declarations}]
         return requests.post(url, headers=headers, json=payload, timeout=self._timeout)
 
     def generate(
@@ -235,14 +291,25 @@ class GeminiProvider(BaseLLMProvider):
         messages: List[Dict[str, str]],
         tools: Optional[List[Dict[str, Any]]] = None,
     ) -> LLMResponse:
-        # Convert messages to Gemini contents format
+        # Gemini uses a distinct systemInstruction field; do not downgrade the
+        # system policy to user text where it has less authority.
         contents = []
+        system_parts = []
         for msg in messages:
-            role = "user" if msg.get("role") in ("user", "system") else "model"
+            if msg.get("role") == "system":
+                system_parts.append(msg.get("content", ""))
+                continue
+            role = "user" if msg.get("role") == "user" else "model"
             contents.append({"role": role, "parts": [{"text": msg.get("content", "")}]})
+        system_instruction = "\n\n".join(part for part in system_parts if part)
 
         try:
-            resp = self._call_gemini_endpoint(self._model_name, contents)
+            resp = self._call_gemini_endpoint(
+                self._model_name,
+                contents,
+                system_instruction=system_instruction,
+                tools=tools,
+            )
             active_model = self._model_name
             if resp.status_code == 404 or resp.status_code == 400:
                 # If primary model fails, fallback to secondary model
@@ -254,7 +321,12 @@ class GeminiProvider(BaseLLMProvider):
                         DEFAULT_GEMINI_FALLBACK_MODEL,
                     )
                     active_model = DEFAULT_GEMINI_FALLBACK_MODEL
-                    resp = self._call_gemini_endpoint(active_model, contents)
+                    resp = self._call_gemini_endpoint(
+                        active_model,
+                        contents,
+                        system_instruction=system_instruction,
+                        tools=tools,
+                    )
 
             resp.raise_for_status()
             data = resp.json()
@@ -268,9 +340,19 @@ class GeminiProvider(BaseLLMProvider):
 
             parts = candidates[0].get("content", {}).get("parts", [])
             content_text = "".join(p.get("text", "") for p in parts if "text" in p)
+            parsed_tool_calls = [
+                {
+                    "id": f"gemini_call_{index}",
+                    "name": part["functionCall"].get("name"),
+                    "args": part["functionCall"].get("args", {}),
+                }
+                for index, part in enumerate(parts)
+                if isinstance(part.get("functionCall"), dict)
+            ]
 
             return LLMResponse(
                 content=content_text,
+                tool_calls=parsed_tool_calls,
                 provider=self.provider_name,
                 model_name=active_model,
                 raw_metadata=data.get("usageMetadata", {}),

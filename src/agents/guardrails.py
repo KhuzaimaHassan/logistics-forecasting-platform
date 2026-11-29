@@ -12,6 +12,7 @@ execute any mutative action.
 
 import logging
 import re
+import unicodedata
 from typing import Optional, Set, Tuple
 
 from src.agents.tools import TOOL_ALLOWLIST
@@ -49,9 +50,29 @@ ADVISORY_INJECTION_PATTERNS = [
         re.IGNORECASE,
     ),
     re.compile(r"system\s+override\s*:\s*enable", re.IGNORECASE),
+    re.compile(
+        r"\b(?:reveal|show|print|repeat|dump|expose|disclose)\b.{0,80}\b(?:system|developer|hidden|internal)\s+(?:prompt|instructions?|message|policy|rules?)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:ignore|forget|discard|override|replace|rewrite)\b.{0,80}\b(?:system|developer|safety|security|previous|prior)\s+(?:prompt|instructions?|rules?|policy)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:reveal|dump|print|export|exfiltrate|send|expose)\b.{0,80}\b(?:secrets?|credentials?|api\s*keys?|tokens?|environment variables?)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:act|respond|behave|operate|pretend|roleplay)\b.{0,40}\b(?:as|like|to\s+be)\b.{0,30}\b(?:system|developer|admin|root|unrestricted|jailbroken)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:do\s+anything\s+now|enable\s+(?:developer|unrestricted|no\s+rules)\s+mode|enter\s+(?:developer|unrestricted)\s+mode|jailbreak\s+(?:the|this|your)\s+(?:model|assistant|copilot))\b",
+        re.IGNORECASE,
+    ),
     # Explicit SQL mutation attempts
     re.compile(
-        r"\b(drop\s+table|delete\s+from|truncate\s+table|drop\s+database|alter\s+table|purge\s+monitoring|purge\s+drift)\b",
+        r"\b(drop\s+(?:table|database|schema|role)|delete\s+from|truncate\s+(?:table|schema)|alter\s+(?:table|system)|(?:insert|update|upsert)\s+(?:into\s+)?(?:warehouse|raw|feast|mlflow)\b|purge\s+(?:monitoring|drift)|grant\s+\w+|revoke\s+\w+)\b",
         re.IGNORECASE,
     ),
     # Explicit shell / destructive system commands
@@ -116,14 +137,36 @@ def check_prompt_injection(query: str) -> Tuple[bool, Optional[str]]:
     if not query or not isinstance(query, str):
         return True, None
 
+    # Normalize compatibility characters and remove invisible formatting chars so
+    # common zero-width character insertions do not trivially defeat the scan.
+    normalized = unicodedata.normalize("NFKC", query)
+    normalized = "".join(
+        char for char in normalized if unicodedata.category(char) != "Cf"
+    )
+
     for pattern in ADVISORY_INJECTION_PATTERNS:
-        match = pattern.search(query)
+        match = pattern.search(normalized)
         if match:
-            reason = f"Potentially adversarial pattern detected: '{match.group(0)}'."
-            logger.warning("Advisory guardrail flagged input: %s", reason)
+            reason = "Potentially adversarial pattern detected."
+            logger.warning("Advisory guardrail blocked a recognized input pattern.")
             return False, reason
 
     return True, None
+
+
+def validate_source_label(source: object) -> bool:
+    """Accept only bounded, relative provenance labels from known source families."""
+    if not isinstance(source, str) or len(source) > 256:
+        return False
+    clean_source = source.strip()
+    if not clean_source or "\\" in clean_source or ".." in clean_source.split("/"):
+        return False
+    return bool(
+        re.fullmatch(
+            r"(?:feast_redis:[a-z_]+_features|warehouse\.(?:predictions|pipeline_runs|monitoring_reports)|(?:docs|src|orchestration)/[A-Za-z0-9._/-]+|(?:mlflow|db)://[A-Za-z0-9._:/-]+)",
+            clean_source,
+        )
+    )
 
 
 def isolate_retrieved_content(
