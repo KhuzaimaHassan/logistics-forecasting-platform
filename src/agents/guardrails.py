@@ -10,9 +10,9 @@ not a semantic classifier; each control has a bounded, tested rule set.
 import logging
 import re
 import unicodedata
-from typing import Optional, Set, Tuple
+from typing import Optional, Tuple
 
-from src.agents.tools import TOOL_ALLOWLIST
+from src.agents.policy_constants import ALLOWLISTED_TOOL_NAMES
 
 logger = logging.getLogger(__name__)
 
@@ -24,8 +24,6 @@ class SecurityViolationError(PermissionError):
 
 
 # Strict immutable allowlist of executable tool names (ADR-023 Definitive Security Boundary)
-ALLOWLISTED_TOOL_NAMES: Set[str] = frozenset(TOOL_ALLOWLIST.keys())
-
 # A deterministic lexical scope gate is deliberately fail-closed: a request must
 # contain a recognized platform topic before any provider receives it. This is
 # not semantic intent detection; new supported vocabulary must be added here.
