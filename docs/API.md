@@ -172,10 +172,14 @@ Debug/inspection endpoint — returns the current online-store feature vector fo
 ### `POST /agent/chat` (Phase 7)
 ```json
 // request
-{ "message": "why is the ETA for zone 161 spiking right now?" }
+{ "query": "why is the ETA for zone 161 spiking right now?" }
 // response
-{ "reply": "...", "tools_used": ["get_features", "query_recent_predictions"] }
+{ "response": "...", "tool_count": 1, "sources": ["feast_redis:zone_features"] }
 ```
+
+The API intentionally omits internal function names and call schemas. Requests
+outside the documented logistics platform scope are blocked before model
+generation.
 
 ### `GET /pipeline/status`
 Returns recent orchestration run history (from the `pipeline_runs` table) — "is the pipeline healthy" at a glance, also used by the agent.

@@ -294,9 +294,10 @@ class AgentChatResponse(BaseModel):
     conversation_id: Optional[str] = Field(
         None, description="Echoed or generated conversation session identifier."
     )
-    tools_used: List[str] = Field(
-        default_factory=list,
-        description="List of allowlisted read-only tools executed during this turn.",
+    tool_count: int = Field(
+        default=0,
+        ge=0,
+        description="Number of internal read-only lookups performed; tool identities are not exposed.",
     )
     sources: List[str] = Field(
         default_factory=list,
@@ -313,7 +314,8 @@ class AgentChatResponse(BaseModel):
         ..., description="End-to-end turn processing latency in milliseconds."
     )
     status: str = Field(
-        ..., description="Turn outcome status: 'success' | 'blocked' | 'error'."
+        ...,
+        description="Turn outcome status: 'success' | 'guardrail_blocked' | 'error'.",
     )
     error: Optional[str] = Field(
         None, description="Error message if status is 'error'."

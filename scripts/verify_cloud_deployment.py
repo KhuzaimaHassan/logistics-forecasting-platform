@@ -318,11 +318,11 @@ def run_checks(only=None):
         response.raise_for_status()
         data = response.json()
         assert data["provider"] in {"groq", "gemini"} and data["status"] == "success"
-        assert "query_pipeline_status" in data["tools_used"]
+        assert data["tool_count"] >= 1
         return {
             "provider": data["provider"],
             "model_name": data["model_name"],
-            "tools_used": data["tools_used"],
+            "tool_count": data["tool_count"],
             "sources": data["sources"],
         }
 

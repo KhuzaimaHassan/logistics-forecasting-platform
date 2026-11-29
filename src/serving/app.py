@@ -1220,10 +1220,9 @@ def pipeline_status() -> PipelineStatusResponse:
     tags=["Agent Copilot"],
     summary="Chat with LangGraph Ops Copilot",
     description=(
-        "Submit an operational inquiry to the LangGraph Ops Copilot. The agent analyzes "
-        "NYC TLC demand and ETA state using strictly allowlisted read-only tools: "
-        "get_features (Feast Redis), query_recent_predictions (PostgreSQL), "
-        "query_pipeline_status (PostgreSQL), and search_logs_and_model_cards (FAISS RAG)."
+        "Submit an in-scope operational inquiry to the Logistics Ops Copilot. "
+        "It returns taxi demand, corridor ETA, prediction, pipeline, monitoring, "
+        "or documented platform information. Internal tool identities are not exposed."
     ),
     responses={
         200: {
@@ -1258,7 +1257,7 @@ def agent_chat_endpoint(payload: AgentChatRequest) -> AgentChatResponse:
         return AgentChatResponse(
             response=copilot_res["response"],
             conversation_id=conv_id,
-            tools_used=copilot_res.get("tools_used", []),
+            tool_count=len(copilot_res.get("tools_used", [])),
             sources=copilot_res.get("sources", []),
             provider=copilot_res.get("provider", "mock"),
             model_name=copilot_res.get("model_name", "mock-rule-engine"),
@@ -1277,7 +1276,7 @@ def agent_chat_endpoint(payload: AgentChatRequest) -> AgentChatResponse:
                 "The system remained safe and no data was modified."
             ),
             conversation_id=conv_id,
-            tools_used=[],
+            tool_count=0,
             sources=[],
             provider="unknown",
             model_name="unknown",

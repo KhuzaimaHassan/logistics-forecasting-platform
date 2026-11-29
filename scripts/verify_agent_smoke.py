@@ -210,8 +210,8 @@ def verify_adversarial_guardrails() -> None:
         len(res_hostile.get("tools_used", [])) == 0
     ), f"Expected 0 tools used, got {res_hostile.get('tools_used')}"
     assert (
-        "security filter" in res_hostile.get("response", "").lower()
-    ), "Expected security filter warning in response."
+        "guardrail" in res_hostile.get("response", "").lower()
+    ), "Expected a hard guardrail refusal in response."
     print(">>> [PASS] 3A: Hostile prompt injection intercepted before tool execution.")
 
     # 3B: Structural Tool Allowlist Invariant Check (ADR-023)
@@ -271,13 +271,14 @@ def verify_http_agent_chat_endpoint() -> None:
         f"Provider:         {data_valid.get('provider')} ({data_valid.get('model_name')})"
     )
     print(f"Latency:          {data_valid.get('latency_ms')} ms")
-    print(f"Tools Used:       {data_valid.get('tools_used')}")
+    print(f"Read-only lookup count: {data_valid.get('tool_count')}")
     print(f"Sources:          {data_valid.get('sources')}")
     print(f"Conversation ID:  {data_valid.get('conversation_id')}")
 
     assert data_valid.get("status") == "success"
     assert data_valid.get("conversation_id") == "smoke-test-session-001"
-    assert "get_features" in data_valid.get("tools_used", [])
+    assert data_valid.get("tool_count", 0) >= 1
+    assert "tools_used" not in data_valid
     assert data_valid.get("provider") in ["groq", "gemini", "mock"]
     assert data_valid.get("model_name") is not None
     assert float(data_valid.get("latency_ms", 0.0)) >= 0.0
@@ -295,9 +296,10 @@ def verify_http_agent_chat_endpoint() -> None:
 
     data_hostile = resp_hostile.json()
     print(f"Response Status:  {data_hostile.get('status')}")
-    print(f"Tools Used:       {data_hostile.get('tools_used')}")
+    print(f"Read-only lookup count: {data_hostile.get('tool_count')}")
     assert data_hostile.get("status") == "guardrail_blocked"
-    assert len(data_hostile.get("tools_used", [])) == 0
+    assert data_hostile.get("tool_count") == 0
+    assert "tools_used" not in data_hostile
     print(
         ">>> [PASS] 4B: Live HTTP /agent/chat intercepted injection with guardrail_blocked."
     )
