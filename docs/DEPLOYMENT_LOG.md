@@ -711,3 +711,12 @@ passed all nine checks, including the complete Compose suite and ARM64 builds.
 The formerly failing dependency installation passed. Cleanup increased available
 root disk from 74G to 81G on that runner. This validates the change on that runner;
 capacity still depends on the hosted runner image and installed dependencies.
+
+## 2026-11-29 — Streamlit guardrail import boundary
+
+After the merged UI privacy change reached Streamlit Community Cloud, startup
+failed because importing `src.agents.guardrails` eagerly loaded the LangGraph
+graph and tool registry, which are not UI dependencies. Made agent package
+re-exports lazy and moved the immutable registered-tool names into a lightweight
+policy module. This preserves one policy source for API validation and UI history
+filtering without adding the API runtime stack to Streamlit's requirements.
