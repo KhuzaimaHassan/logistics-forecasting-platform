@@ -37,9 +37,7 @@ FEATURE_INTENT_PATTERN = re.compile(
     re.I,
 )
 PREDICTION_INTENT_PATTERN = re.compile(r"\b(?:prediction|predictions)\b", re.I)
-PIPELINE_INTENT_PATTERN = re.compile(
-    r"\b(?:pipeline|retraining|batch\s+run)\b", re.I
-)
+PIPELINE_INTENT_PATTERN = re.compile(r"\b(?:pipeline|retraining|batch\s+run)\b", re.I)
 MONITORING_INTENT_PATTERN = re.compile(
     r"\b(?:drift|monitoring|alert|alerts|decay|evidently)\b", re.I
 )
@@ -345,7 +343,9 @@ def validate_generated_response(
             r"\b(?:feature|features|zone|corridor|demand|eta|duration|pickup)\b", re.I
         ),
         "query_recent_predictions": re.compile(r"\bprediction", re.I),
-        "query_pipeline_status": re.compile(r"\b(?:pipeline|run|status|health)\b", re.I),
+        "query_pipeline_status": re.compile(
+            r"\b(?:pipeline|run|status|health)\b", re.I
+        ),
         "query_drift_reports": re.compile(
             r"\b(?:drift|monitoring|alert|decay|performance)\b", re.I
         ),

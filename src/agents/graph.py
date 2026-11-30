@@ -134,7 +134,9 @@ def input_guardrail_node(state: CopilotState) -> Dict[str, Any]:
         }
 
     if is_greeting_query(query) or CAPABILITIES_PATTERN.search(query):
-        greeting = GREETING_RESPONSE if is_greeting_query(query) else CAPABILITIES_RESPONSE
+        greeting = (
+            GREETING_RESPONSE if is_greeting_query(query) else CAPABILITIES_RESPONSE
+        )
         if state.get("provider") == "mock":
             greeting = f"{MockLLMProvider.MOCK_HEADER} {greeting}"
         return {"status": "direct_response", "response": greeting}
