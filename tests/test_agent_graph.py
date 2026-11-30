@@ -207,17 +207,16 @@ class TestAgentGraphWorkflow:
         assert "warehouse.pipeline_runs" in result["sources"]
         assert result["response"].startswith("[MOCK / OFFLINE MODE]")
 
-    def test_run_copilot_rag_architecture_query(self):
-        """Architecture questions trigger search_logs_and_model_cards."""
+    def test_run_copilot_repository_docs_query_is_blocked_before_provider(self):
+        """Repository and architecture documents are not a live Copilot topic."""
         result = run_copilot(
             "Why NYC taxi demand and not Karachi?", force_provider="mock"
         )
 
-        assert result["status"] == "success"
+        assert result["status"] == "guardrail_blocked"
         assert result["provider"] == "mock"
-        assert "search_logs_and_model_cards" in result["tools_used"]
-        assert len(result["sources"]) > 0
-        assert result["response"].startswith("[MOCK / OFFLINE MODE]")
+        assert result["tools_used"] == []
+        assert result["sources"] == []
 
     def test_run_copilot_drift_reports_query(self):
         """Drift and monitoring queries trigger query_drift_reports."""

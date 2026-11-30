@@ -8,7 +8,6 @@ ALLOWLISTED_TOOL_NAMES = frozenset(
         "get_features",
         "query_recent_predictions",
         "query_pipeline_status",
-        "search_logs_and_model_cards",
         "query_drift_reports",
     }
 )

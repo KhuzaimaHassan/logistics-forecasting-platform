@@ -242,11 +242,12 @@ def main():
         agent_available = bool(deployment.get("agent_enabled")) and (
             not cloud_mode or bool(os.getenv("AGENT_API_KEY"))
         )
-        st.subheader("🛡️ Agent Architecture")
+        st.subheader("🛡️ Supported Copilot Topics")
         st.markdown("""
-            - **Framework**: LangGraph stategraph
-            - **Supported providers**: API-configured Groq or Gemini
-            - **Security Boundary**: Read-only tool allowlist (ADR-023)
+            - Observed demand features for a specified taxi zone
+            - Observed features for a specified corridor
+            - Recent predictions for a specified zone or corridor
+            - Pipeline run status and monitoring/drift reports
             """)
         if cloud_mode:
             st.caption(
@@ -347,14 +348,11 @@ def main():
                 quick_query = "Have any feature drift or model performance decay alerts been detected recently?"
         with col5:
             if st.button(
-                "📋 Promotion Policy",
+                "📊 Zone Predictions",
                 use_container_width=True,
-                disabled=not agent_available,
+                disabled=not agent_available or example_zone is None,
             ):
-                quick_query = (
-                    "What checks must a candidate model pass before promotion? "
-                    "Cite the relevant repository documentation."
-                )
+                quick_query = f"Show recent predictions for zone {example_zone}."
 
         # Render conversational message thread
         for msg in st.session_state["messages"]:

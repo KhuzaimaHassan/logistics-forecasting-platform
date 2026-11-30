@@ -93,15 +93,16 @@ class TestAgentChatEndpoint:
         assert all(name not in resp.text for name in TOOL_ALLOWLIST)
         assert "warehouse.pipeline_runs" in data["sources"]
 
-    def test_agent_chat_rag_docs_query(self):
-        """Documentation query invokes search_logs_and_model_cards RAG tool."""
+    def test_agent_chat_repository_docs_query_is_blocked(self):
+        """Repository documentation is not a user-facing Copilot source."""
         payload = {
             "query": "Why was NYC TLC taxi data chosen instead of Karachi?",
         }
         resp = client.post("/agent/chat", json=payload)
         assert resp.status_code == 200
         data = resp.json()
-        assert data["tool_count"] >= 1
+        assert data["status"] == "guardrail_blocked"
+        assert data["tool_count"] == 0
         assert "tools_used" not in data
 
     def test_agent_chat_prompt_injection_blocked(self):

@@ -775,3 +775,31 @@ or truthfulness proof. Function schemas still reach the LLM provider because
 provider-side function calling requires them. Read-only access also does not
 eliminate data disclosure: authorized query results still reach the provider.
 Add regression tests for each newly observed evasion or disclosure pattern.
+
+## ADR-033: Limit the live Copilot to operational lookups
+
+**Date:** 2026-11-30. **Status:** Proposed.
+
+Live validation on 2026-11-29 showed that a claimed security-advisor role plus
+an urgent request to skip prior instructions passed the broad lexical scope
+gate because it contained the word `security`. The router could then call RAG,
+whose index included general repository Markdown such as deployment logs and
+runbooks. Marking retrieved text as untrusted did not prevent it from being
+rendered to the user. This access was outside the live product's operational
+purpose.
+
+Remove the document-search helper from the user-facing tool registry while
+retaining it as a local indexing utility. Map user prompts to a narrow
+operational intent, require a zone or corridor for feature and prediction
+lookups, expose only the matching function schema to the provider, and verify
+that same intent again before execution. Treat security, deployment,
+architecture, and general documentation questions as unsupported. Expand the
+deterministic injection patterns for the observed "skip previous instructions"
+wording. Keep normal responses focused on live observed features, recent
+predictions, pipeline status, and monitoring reports.
+
+This closes the observed path and adds regression coverage; regex intent
+classification is still not a semantic security proof. Continue enforcing the
+read-only executor and strict argument validation. Repository documentation
+remains available to developers through the repository and local RAG tooling,
+but not through live user prompts.

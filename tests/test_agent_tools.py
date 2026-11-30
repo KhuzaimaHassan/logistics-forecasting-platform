@@ -494,11 +494,10 @@ def test_tool_allowlist_structure_and_read_only_boundary():
         "get_features",
         "query_recent_predictions",
         "query_pipeline_status",
-        "search_logs_and_model_cards",
         "query_drift_reports",
     }
     assert set(TOOL_ALLOWLIST.keys()) == expected_tools
-    assert len(AGENT_TOOLS) == 5
+    assert len(AGENT_TOOLS) == 4
 
     # Security verification: Ensure no write, mutation, or execution tools exist
     disallowed_prefixes = (
