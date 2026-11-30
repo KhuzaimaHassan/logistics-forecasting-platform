@@ -33,7 +33,8 @@ CORRIDOR_ID_PATTERN = re.compile(
     re.I,
 )
 FEATURE_INTENT_PATTERN = re.compile(
-    r"\b(?:demand|feature|features|pickup|pickups|forecast|forecasts|observed)\b",
+    r"\b(?:demand|feature|features|pickup|pickups|forecast|forecasts|observed|"
+    r"eta|duration|trip\s+time|travel\s+time)\b",
     re.I,
 )
 PREDICTION_INTENT_PATTERN = re.compile(r"\b(?:prediction|predictions)\b", re.I)

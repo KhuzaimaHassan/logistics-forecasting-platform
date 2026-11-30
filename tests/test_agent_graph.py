@@ -128,7 +128,7 @@ class TestAgentGraphWorkflow:
             "Hello, who are you and what do you do?", force_provider="mock"
         )
 
-        assert result["status"] == "success"
+        assert result["status"] == "direct_response"
         assert result["provider"] == "mock"
         assert result["model_name"] == "mock-rule-engine"
         assert result["tools_used"] == []

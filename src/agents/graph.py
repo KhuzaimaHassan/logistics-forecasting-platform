@@ -264,7 +264,8 @@ def tool_execution_node(state: CopilotState) -> Dict[str, Any]:
         # Definitive structural security boundary enforcement
         try:
             validate_tool_execution(tool_name)
-            if tool_name not in supported_tool_names_for_query(state.get("query", "")):
+            query = state.get("query")
+            if query and tool_name not in supported_tool_names_for_query(query):
                 raise PermissionError(
                     "Tool is not permitted for the query's supported operational intent."
                 )
