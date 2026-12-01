@@ -510,31 +510,6 @@ class MockLLMProvider(BaseLLMProvider):
                     "args": {},
                 }
             )
-        elif any(
-            k in query_lower
-            for k in [
-                "why nyc",
-                "karachi",
-                "hurdle rate",
-                "adr",
-                "architecture",
-                "model card",
-                "metrics",
-                "lightgbm",
-                "baseline",
-                "feast",
-                "faiss",
-                "documentation",
-            ]
-        ):
-            tool_calls.append(
-                {
-                    "id": "mock_call_rag_search",
-                    "name": "search_logs_and_model_cards",
-                    "args": {"query": query, "top_k": 3},
-                }
-            )
-
         return tool_calls
 
     def generate(

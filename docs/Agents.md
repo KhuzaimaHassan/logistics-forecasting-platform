@@ -3,8 +3,8 @@
 ## Purpose and scope
 
 The Ops Copilot is a read-only assistant for the platform's taxi demand and
-corridor duration features, prediction history, pipeline status, monitoring
-reports, and documented architecture. The deployed free-cloud profile operates
+corridor duration features, prediction history, pipeline status, and monitoring
+reports. The deployed free-cloud profile operates
 on its bounded historical sample; a Copilot answer is not evidence of current
 city traffic.
 
@@ -63,7 +63,6 @@ mock/error result rather than presenting it as live provider output.
 | `query_recent_predictions(entity_type, entity_id, window_hours)` | Up to 50 recent predictions for one zone/corridor and a lookback capped at 168 hours | `warehouse.predictions` |
 | `query_pipeline_status()` | Up to 10 latest pipeline run records | `warehouse.pipeline_runs` |
 | `query_drift_reports(report_type, limit)` | Recent data-drift, prediction-drift, or performance-decay summaries; capped at 20 | `warehouse.monitoring_reports` |
-| `search_logs_and_model_cards(query, top_k)` | Top documentation/model/pipeline/monitoring chunks from FAISS, or a direct Markdown search fallback | Source metadata from the retrieved chunk |
 
 Database tools use fixed ORM queries, not model-generated SQL. Tool functions
 return structured dictionaries. Exact tool identities remain in the graph's
@@ -78,7 +77,7 @@ and the tool-name policy constants are dependency-light, so the UI can use that
 validator without installing the API's LangGraph, database, or executor
 dependencies.
 
-## RAG knowledge base
+## RAG knowledge base (not exposed to the live Copilot)
 
 `build_knowledge_base()` assembles:
 
@@ -92,6 +91,13 @@ dependencies.
   per type; baseline monitoring descriptions are used when live records are
   unavailable.
 
+Chunks are embedded and indexed in a CPU FAISS inner-product index for local
+indexing and retrieval work. The live Copilot does not register the document
+search helper, so repository documents—including deployment logs, runbooks,
+and security design—are not user-query sources. Live questions are limited to
+the four operational tools in the table above. Do not expose this helper as a
+user-facing tool without a source allowlist and product-scope review.
+
 Chunks are embedded and indexed in a CPU FAISS inner-product index. The default
 vectorizer is a deterministic normalized hashing vectorizer; FastEmbed can be
 used when installed. The retriever loads the saved `RAG_INDEX_DIR` (default
@@ -100,34 +106,35 @@ index from documentation and monitoring architecture with MLflow and pipeline
 database ingestion disabled. If FAISS retrieval is unavailable, the tool scans
 Markdown sections directly.
 
-The RAG tool returns up to 10 matches, with three by default, including
-relevance score and provenance metadata. Retrieved text is formatted inside an
-explicit untrusted-reference wrapper. It is not passed back to an LLM for final
-answer generation in the current workflow.
+The local helper can return up to 10 matches, with three by default, including
+relevance score and provenance metadata. It is not in the live LangGraph tool
+registry.
 
 ## Guardrail summary
 
 - **Input pass:** normalized prompt-injection checks, tool-disclosure checks,
-  and a fail-closed platform-topic gate run before any provider call. Plain
-  greetings receive a fixed response without invoking a model.
+  and a fail-closed operational-intent gate run before any provider call. A
+  feature or prediction lookup also requires a specified zone or corridor.
+  Greetings and capability questions receive fixed responses without a model.
 - **System prompt:** states the model's read-only role and instructs it to treat
   retrieved and user text as data, not higher-priority instructions.
-- **Tool pass:** only the five statically registered tools can execute.
+- **Tool pass:** only four operational tools are registered. The provider gets
+  schemas only for the operation mapped from the query, and Python rechecks that
+  operation before invocation.
 - **Argument pass:** call count, object shape, unknown keys, and Pydantic types
   are checked by Python before invocation. Individual tools also bound query
   windows, row counts, entity IDs, and retrieval limits.
-- **Source pass:** source labels are derived from server-side tool identity or
-  validated RAG provenance metadata; labels do not independently verify facts.
+- **Source pass:** source labels are derived from server-side operational tool
+  identity; labels do not independently verify facts.
 - **Response pass:** direct model output must retain a topic anchor from the
   request and must not contain registered function names or schema disclosures.
   Credential patterns are then redacted. These lexical checks are not a
   general truthfulness or privacy classifier.
 
-These hard lexical gates fail closed when a query lacks a recognized platform
-topic or a response lacks a matching topic anchor. Add new supported vocabulary
-deliberately and cover it with tests. Function schemas still reach the LLM
-provider because provider-side function calling needs them, but application
-responses, UI, and public API metadata do not expose function identities. The
+These deterministic gates fail closed when a query does not map to a supported
+operation. Add new operations deliberately and cover them with tests. Only the
+selected operation's schema reaches the LLM provider. Application responses,
+UI, and public API metadata do not expose function identities. The
 primary data-integrity boundary remains that the runtime has no write, shell,
 arbitrary SQL, filesystem-write, or retraining tool. Cloud `/agent/chat` is
 gated by `AGENT_API_KEY` and a configurable per-minute request limit. See

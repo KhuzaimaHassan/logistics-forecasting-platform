@@ -25,20 +25,23 @@
 
 ### Deterministic controls
 
-- A fail-closed topic gate rejects requests without a recognized platform topic
-  before any provider call. Plain greetings receive a fixed application reply.
-  Known attempts to enumerate internal functions or schemas are blocked before
-  generation.
-- The agent has an immutable allowlist of five read-only tools. Before invoking
-  a call, Python verifies the tool name, caps the number of calls per turn,
+- A fail-closed operational-intent gate rejects unsupported requests and
+  feature/prediction lookups without a specified zone or corridor before any
+  provider call. General security, deployment, architecture, and repository
+  documentation requests do not grant tool access. Greetings and capability
+  questions receive fixed application replies. Known function/schema enumeration
+  requests are blocked before generation.
+- The agent has an immutable allowlist of four operational read-only tools.
+  Only tools matching the detected query intent are sent to the provider. Before
+  invoking a call, Python verifies the tool name and matching intent, caps the
+  number of calls per turn,
   requires argument objects, rejects unknown fields, and strictly validates
   arguments with the registered Pydantic schema.
 - Tool implementations use fixed feature-store lookups and ORM query shapes;
   the model cannot submit arbitrary SQL. Query windows, returned rows, entity
   ranges, and retrieval counts are bounded by tool logic.
-- Source labels are generated from the server-side tool identity or checked
-  against allowed RAG provenance formats. They identify reported provenance;
-  they do not prove that a retrieved claim is true.
+- Source labels are generated from the server-side operational tool identity.
+  They identify reported provenance; they do not prove that a claim is true.
 - Tool failures do not return raw exception details as the normal tool result.
   The details are logged server-side and the user gets a generic failure
   message.
@@ -58,15 +61,14 @@
   and maps common Greek/Cyrillic lookalikes before checking known instruction
   overrides, jailbreak phrases, secret-exfiltration asks, destructive SQL,
   shell commands, and output-only hijack requests.
-- Retrieved snippets are labelled as untrusted reference data. In the current
-  graph, retrieved RAG content is rendered by Python and is not sent to a
-  second LLM for final synthesis.
+- The local RAG/indexing helper is not registered with the live Copilot.
+  Repository documents, deployment logs, and runbooks are not user-query sources.
 - Provider calls have request timeouts (8 seconds for Groq, 10 seconds for
   Gemini) and a maximum output of 1,024 tokens.
 
-The query scope gate and generated-response check are deterministic lexical
-rules: queries need a recognized topic, and direct model output needs a matching
-topic anchor. Responses containing registered function names or schema
+The query scope gate maps user text to supported operational intents and
+requires entity context for feature and prediction lookups. Direct model output
+needs a matching topic anchor. Responses containing registered function names or schema
 disclosure language are replaced with fixed refusal text. These checks cover
 the tested cases; they do not prove semantic relevance or factual accuracy. The
 tool allowlist and strict argument validation remain authoritative for

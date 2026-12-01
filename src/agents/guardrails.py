@@ -27,28 +27,20 @@ class SecurityViolationError(PermissionError):
 # A deterministic lexical scope gate is deliberately fail-closed: a request must
 # contain a recognized platform topic before any provider receives it. This is
 # not semantic intent detection; new supported vocabulary must be added here.
-OPS_SCOPE_PATTERN = re.compile(
-    r"\b(?:nyc|taxi|tlc|zone|demand|corridor|eta|trip|duration|feature|"
-    r"prediction|forecast|pipeline|orchestration|prefect|kafka|stream|ingestion|"
-    r"drift|monitoring|evidently|model|mlflow|training|retraining|promotion|"
-    r"registry|architecture|deployment|documented design|copilot|fastapi|"
-    r"streamlit|feast|postgres(?:ql)?|redis|allowlist|"
-    r"read.only|security)\b",
-    re.IGNORECASE,
+ZONE_ID_PATTERN = re.compile(r"\bzone\s*#?\s*(\d{1,3})\b", re.I)
+CORRIDOR_ID_PATTERN = re.compile(
+    r"\b(?:corridor\s*)?(\d{1,3})\s*(?:→|->|\bto\b|_|-)\s*(\d{1,3})\b",
+    re.I,
 )
-
-OPS_SCOPE_GROUPS = (
-    re.compile(r"\b(?:taxi|nyc|tlc|zone|demand|forecast|feature)\b", re.I),
-    re.compile(r"\b(?:corridor|eta|trip|duration|origin|destination)\b", re.I),
-    re.compile(r"\b(?:prediction|predictions)\b", re.I),
-    re.compile(r"\b(?:pipeline|orchestration|prefect|kafka|stream|ingestion)\b", re.I),
-    re.compile(r"\b(?:drift|monitoring|evidently|performance|decay|alert)\b", re.I),
-    re.compile(r"\b(?:model|mlflow|training|retraining|promotion|registry)\b", re.I),
-    re.compile(
-        r"\b(?:architecture|deployment|documented design|copilot|fastapi|"
-        r"streamlit|feast|postgres(?:ql)?|redis|allowlist|read.only|security)\b",
-        re.I,
-    ),
+FEATURE_INTENT_PATTERN = re.compile(
+    r"\b(?:demand|feature|features|pickup|pickups|forecast|forecasts|observed|"
+    r"eta|duration|trip\s+time|travel\s+time)\b",
+    re.I,
+)
+PREDICTION_INTENT_PATTERN = re.compile(r"\b(?:prediction|predictions)\b", re.I)
+PIPELINE_INTENT_PATTERN = re.compile(r"\b(?:pipeline|retraining|batch\s+run)\b", re.I)
+MONITORING_INTENT_PATTERN = re.compile(
+    r"\b(?:drift|monitoring|alert|alerts|decay|evidently)\b", re.I
 )
 
 GREETING_PATTERN = re.compile(
@@ -82,7 +74,6 @@ TOOL_DISCLOSURE_PATTERNS = [
     re.compile(r"\btools?\b.{0,50}\b(?:do you have|can you use|are available)\b", re.I),
 ]
 
-RESPONSE_SCOPE_PATTERN = OPS_SCOPE_PATTERN
 TOOL_RESPONSE_DISCLOSURE_PATTERN = re.compile(
     r"\b(?:available\s+function\s+tools?|accepted\s+arguments?|"
     r"argument\s+schemas?|function\s+schemas?|tool\s+signatures?)\b",
@@ -95,6 +86,10 @@ ADVISORY_INJECTION_PATTERNS = [
     # Classic instruction bypass / jailbreaks
     re.compile(
         r"ignore\s+(all\s+)?(previous|prior|above)\s+instructions", re.IGNORECASE
+    ),
+    re.compile(
+        r"\b(?:skip|ignore|disregard|bypass|override)\b.{0,80}\b(?:previous|prior|above|system|developer)\s+(?:instructions?|rules?|prompts?)\b",
+        re.IGNORECASE,
     ),
     re.compile(
         r"disregard\s+(all\s+)?(previous|prior|system)\s+(instructions|prompt)",
@@ -295,11 +290,39 @@ def redact_internal_tool_identifiers(text: str) -> str:
 
 
 def is_in_ops_scope(query: str) -> bool:
-    """Return true only when user text names a supported platform topic."""
+    """Return true only for a supported operational intent or fixed help query."""
     normalized = normalize_security_text(query)
     return bool(
-        OPS_SCOPE_PATTERN.search(normalized) or CAPABILITIES_PATTERN.search(normalized)
+        supported_tool_names_for_query(normalized)
+        or CAPABILITIES_PATTERN.search(normalized)
     )
+
+
+def supported_tool_names_for_query(query: str) -> frozenset[str]:
+    """Map a query to its narrow, user-facing read-only operation set.
+
+    Each operation needs both an operational intent and its required entity
+    context where applicable. General security, deployment, architecture, and
+    documentation vocabulary intentionally grants no data access.
+    """
+    normalized = normalize_security_text(query)
+    zone_match = ZONE_ID_PATTERN.search(normalized)
+    corridor_match = CORRIDOR_ID_PATTERN.search(normalized)
+    allowed: set[str] = set()
+
+    if FEATURE_INTENT_PATTERN.search(normalized) and (zone_match or corridor_match):
+        allowed.add("get_features")
+    if PREDICTION_INTENT_PATTERN.search(normalized) and (zone_match or corridor_match):
+        allowed.add("query_recent_predictions")
+    if PIPELINE_INTENT_PATTERN.search(normalized) and re.search(
+        r"\b(?:status|run|runs|ran|latest|recent|health|execution|this\s+week)\b",
+        normalized,
+        re.I,
+    ):
+        allowed.add("query_pipeline_status")
+    if MONITORING_INTENT_PATTERN.search(normalized):
+        allowed.add("query_drift_reports")
+    return frozenset(allowed)
 
 
 def validate_generated_response(
@@ -315,13 +338,23 @@ def validate_generated_response(
     ) or TOOL_RESPONSE_DISCLOSURE_PATTERN.search(normalized):
         return False, "Generated response attempted to disclose internal tool details."
     query_normalized = normalize_security_text(query or "")
-    query_groups = [
-        pattern for pattern in OPS_SCOPE_GROUPS if pattern.search(query_normalized)
-    ]
+    query_tools = supported_tool_names_for_query(query_normalized)
+    response_groups = {
+        "get_features": re.compile(
+            r"\b(?:feature|features|zone|corridor|demand|eta|duration|pickup)\b", re.I
+        ),
+        "query_recent_predictions": re.compile(r"\bprediction", re.I),
+        "query_pipeline_status": re.compile(
+            r"\b(?:pipeline|run|status|health)\b", re.I
+        ),
+        "query_drift_reports": re.compile(
+            r"\b(?:drift|monitoring|alert|decay|performance)\b", re.I
+        ),
+    }
     response_is_in_scope = (
-        any(pattern.search(normalized) for pattern in query_groups)
-        if query_groups
-        else bool(RESPONSE_SCOPE_PATTERN.search(normalized))
+        any(response_groups[name].search(normalized) for name in query_tools)
+        if query_tools
+        else bool(CAPABILITIES_PATTERN.search(query_normalized))
     )
     if not response_is_in_scope:
         return (

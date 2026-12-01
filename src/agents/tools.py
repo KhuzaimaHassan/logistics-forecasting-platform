@@ -600,12 +600,12 @@ query_pipeline_status_tool = tool(query_pipeline_status)
 search_logs_and_model_cards_tool = tool(search_logs_and_model_cards)
 query_drift_reports_tool = tool(query_drift_reports)
 
-# Registry of allowable tools (ADR-023: strictly 5 read-only tools)
+# Registry of user-facing operational tools. Repository-document RAG remains a
+# local indexing utility but is intentionally not exposed to the Copilot.
 AGENT_TOOLS = [
     get_features_tool,
     query_recent_predictions_tool,
     query_pipeline_status_tool,
-    search_logs_and_model_cards_tool,
     query_drift_reports_tool,
 ]
 
