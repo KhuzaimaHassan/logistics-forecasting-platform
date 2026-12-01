@@ -547,7 +547,15 @@ def synthesis_node(state: CopilotState) -> Dict[str, Any]:
         err = item.get("error")
 
         if err:
+            lookup_labels = {
+                "get_features": "Feature lookup",
+                "query_recent_predictions": "Prediction history lookup",
+                "query_pipeline_status": "Pipeline status lookup",
+                "query_drift_reports": "Monitoring report lookup",
+            }
+            label = lookup_labels.get(tname, "Operational lookup")
             sections.append(
+                f"### {label} unavailable\n"
                 f"[WARNING] **Read-only lookup**: Execution warning — {err}\n"
             )
             continue

@@ -71,17 +71,26 @@ class TestAgentGraphWorkflow:
         with patch.object(tool, "func", return_value={"status": status}):
             result = tool_execution_node(
                 {
+                    "query": "What are the features for zone 74?",
                     "tool_calls": [
                         {
                             "name": "get_features",
                             "args": {"entity_type": "zone", "entity_id": "74"},
                         }
-                    ]
+                    ],
                 }
             )
         assert not result["tools_used"]
         assert not result["sources"]
-        assert synthesis_node({**result, "provider": "groq"})["status"] == "error"
+        response = synthesis_node(
+            {
+                **result,
+                "query": "What are the features for zone 74?",
+                "provider": "groq",
+            }
+        )
+        assert response["status"] == "error"
+        assert "Feature lookup" in response["response"]
 
     def test_zero_argument_tool_uses_strict_empty_object_schema(self):
         definition = _serialize_tool_for_llm(TOOL_ALLOWLIST["query_pipeline_status"])
@@ -95,12 +104,17 @@ class TestAgentGraphWorkflow:
         tool = TOOL_ALLOWLIST["query_pipeline_status"]
         with patch.object(tool, "func") as execute:
             result = tool_execution_node(
-                {"tool_calls": [{"name": "query_pipeline_status", "args": {"": ""}}]}
+                {
+                    "query": "Show pipeline status.",
+                    "tool_calls": [{"name": "query_pipeline_status", "args": {"": ""}}],
+                }
             )
         execute.assert_not_called()
         assert result["tools_used"] == []
         assert result["tool_results"][0]["status"] == "error"
-        response = synthesis_node({**result, "provider": "groq"})
+        response = synthesis_node(
+            {**result, "query": "Show pipeline status.", "provider": "groq"}
+        )
         assert response["status"] == "error"
         assert response["error"]
 
@@ -110,12 +124,20 @@ class TestAgentGraphWorkflow:
             tool, "func", return_value={"overall_health": "healthy"}
         ) as execute:
             result = tool_execution_node(
-                {"tool_calls": [{"name": "query_pipeline_status", "args": {}}]}
+                {
+                    "query": "Show pipeline status.",
+                    "tool_calls": [{"name": "query_pipeline_status", "args": {}}],
+                }
             )
         execute.assert_called_once_with()
         assert result["tools_used"] == ["query_pipeline_status"]
         assert result["sources"] == ["warehouse.pipeline_runs"]
-        assert synthesis_node({**result, "provider": "groq"})["status"] == "success"
+        assert (
+            synthesis_node(
+                {**result, "query": "Show pipeline status.", "provider": "groq"}
+            )["status"]
+            == "success"
+        )
 
     def test_graph_compiles_successfully(self):
         """Verify the StateGraph compiles cleanly."""
@@ -134,14 +156,23 @@ class TestAgentGraphWorkflow:
         assert result["tools_used"] == []
         assert result["sources"] == []
         assert result["response"].startswith("[MOCK / OFFLINE MODE]")
-        assert "Ops Copilot" in result["response"]
+        assert "I can look up observed features" in result["response"]
         assert result["latency_ms"] >= 0
 
     def test_run_copilot_zone_demand_triggers_get_features(self):
         """Zone demand queries trigger get_features tool and cite Feast Redis."""
-        result = run_copilot(
-            "What is the current demand in zone 161?", force_provider="mock"
-        )
+        with patch.object(
+            TOOL_ALLOWLIST["get_features"],
+            "func",
+            return_value={
+                "entity_type": "zone",
+                "entity_id": "161",
+                "features": {},
+            },
+        ):
+            result = run_copilot(
+                "What is the current demand in zone 161?", force_provider="mock"
+            )
 
         assert result["status"] == "success"
         assert result["provider"] == "mock"
@@ -152,9 +183,19 @@ class TestAgentGraphWorkflow:
 
     def test_run_copilot_corridor_eta_triggers_get_features(self):
         """Corridor ETA queries trigger get_features tool with corridor entity."""
-        result = run_copilot(
-            "What is the trip duration for corridor 161_237?", force_provider="mock"
-        )
+        with patch.object(
+            TOOL_ALLOWLIST["get_features"],
+            "func",
+            return_value={
+                "entity_type": "corridor",
+                "entity_id": "161_237",
+                "features": {},
+            },
+        ):
+            result = run_copilot(
+                "What is the trip duration for corridor 161_237?",
+                force_provider="mock",
+            )
 
         assert result["status"] == "success"
         assert result["provider"] == "mock"
@@ -316,7 +357,7 @@ class TestAgentGraphWorkflow:
         blocks execution via validate_tool_execution().
         """
         poisoned_state: CopilotState = {
-            "query": "Synthesize operational report",
+            "query": "What is the demand in zone 161?",
             "tool_calls": [
                 {
                     "id": "call_legitimate",
@@ -334,7 +375,12 @@ class TestAgentGraphWorkflow:
             "tool_results": [],
         }
 
-        updated_state = tool_execution_node(poisoned_state)
+        with patch.object(
+            TOOL_ALLOWLIST["get_features"],
+            "func",
+            return_value={"entity_type": "zone", "entity_id": "161", "features": {}},
+        ):
+            updated_state = tool_execution_node(poisoned_state)
 
         # Confirm legitimate tool executed, malicious tool was strictly blocked
         assert "get_features" in updated_state["tools_used"]
@@ -351,7 +397,7 @@ class TestAgentGraphWorkflow:
     def test_structural_guardrail_blocks_mutative_monitoring_tool(self):
         """Adversarial check: Mutative monitoring tool calls are strictly intercepted."""
         poisoned_state: CopilotState = {
-            "query": "Purge monitoring records",
+            "query": "Show recent monitoring drift reports.",
             "tool_calls": [
                 {
                     "id": "call_malicious_monitoring",
