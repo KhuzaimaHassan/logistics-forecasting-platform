@@ -71,9 +71,11 @@ No paid resource, automatic upgrade, data deletion or local Docker run was used.
 
 The installed lock/runtime is Feast 0.65.0, MLflow 3.15.1, Prefect 3.8.3,
 Evidently 0.7.21 and LightGBM 4.7.0. Source confirms TLC extraction -> normalized
-warehouse trips -> PostgreSQL hourly features -> Feast PIT training/Redis online
-materialization -> MLflow Production -> FastAPI -> Streamlit. LangGraph tools
-read Feast/PostgreSQL/FAISS; Evidently reports persist to monitoring tables.
+warehouse trips -> PostgreSQL hourly features -> Feast PIT training/Valkey online
+materialization -> MLflow Production -> FastAPI -> Streamlit. The live LangGraph
+Copilot reads Feast/PostgreSQL through four allowlisted operational tools; local
+FAISS indexing is not in the live tool registry. Evidently reports persist to
+monitoring tables.
 
 The complete Compose stack requires continuous Redpanda/PostgreSQL/Redis/API/UI
 and an MLflow server, plus producer/consumer/Prefect worker processes. Redpanda

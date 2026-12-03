@@ -10,7 +10,7 @@ the reference diagram or prior CI runs.
 
 ## 1. What this system does
 
-The platform demonstrates an end-to-end pipeline that predicts for NYC taxi zones: (1) **demand** — expected pickup volume in the next time window, and (2) **ETA/duration** — expected trip duration for a zone-to-zone trip. The deployed free-cloud profile trains and serves from a bounded January 2023 TLC sample, so its forecasts are historical-sample outputs rather than current city traffic. The local Compose reference includes the streaming producer/consumer path and optional live external feeds. Demand and duration are trained as independent models, connected through shared raw features such as recent pickup counts rather than chaining one model's prediction into the other. The LangGraph agent answers operational questions using available pipeline state and typed tools.
+The platform demonstrates an end-to-end pipeline that predicts for NYC taxi zones: (1) **demand** — expected pickup volume in the next time window, and (2) **ETA/duration** — expected trip duration for a zone-to-zone trip. The deployed free-cloud profile trains and serves from a bounded January 2023 TLC sample, so its forecasts are historical-sample outputs rather than current city traffic. The local Compose reference includes the streaming producer/consumer path and optional live external feeds. Demand and duration are trained as independent models, connected through shared raw features such as recent pickup counts rather than chaining one model's prediction into the other. The live LangGraph agent answers supported operational questions using four bounded, read-only Feast/PostgreSQL tools. The local FAISS document index is not registered with the live Copilot; see [Agents.md](./Agents.md).
 
 ## 2. Non-goals
 
@@ -69,7 +69,7 @@ This is the fuller local Compose reference architecture. It is not a diagram of 
                                      │
                                      ▼
                           [LangGraph Ops Agent]
-                          tools: Feast, MLflow, Postgres, FAISS (logs/model cards)
+                           tools: Feast features + PostgreSQL operational records
                      │
                      ▼
               [Streamlit UI]
@@ -83,13 +83,13 @@ In the local reference topology, Prefect schedules batch extraction, feature mat
 | Component | Tech | Doc |
 |---|---|---|
 | Historical + optional live data sources | TLC sample; local reference can poll MTA, NYC traffic API, and OpenWeatherMap | [Data-Sources.md](./Data-Sources.md) |
-| Extract / streaming | Python producer/consumer, Redpanda | [ETL-Streaming.md](./ETL-Streaming.md) |
-| Warehouse | Postgres | [Database.md](./Database.md) |
-| Feature store | Feast (Postgres offline / Redis online) | [Feature-Store.md](./Feature-Store.md) |
-| Training & registry | LightGBM/XGBoost, MLflow | [AI-Pipeline.md](./AI-Pipeline.md) |
+| Extract / streaming | Python producer/consumer; Aiven Kafka (cloud) / Redpanda (local) | [ETL-Streaming.md](./ETL-Streaming.md) |
+| Warehouse | Aiven PostgreSQL 18 (cloud) / PostgreSQL 16 (local) | [Database.md](./Database.md) |
+| Feature store | Feast; PostgreSQL offline with Valkey online (cloud) / Redis online (local) | [Feature-Store.md](./Feature-Store.md) |
+| Training & registry | LightGBM/XGBoost; DagsHub MLflow (cloud) / self-hosted MLflow (local) | [AI-Pipeline.md](./AI-Pipeline.md) |
 | Orchestration | Prefect | [ETL-Streaming.md](./ETL-Streaming.md), [Monitoring.md](./Monitoring.md) |
 | Serving | FastAPI | [API.md](./API.md) |
-| Agent | LangGraph + Groq/Gemini + FAISS | [Agents.md](./Agents.md) |
+| Agent | LangGraph + Groq/Gemini + four read-only operational tools; local FAISS helper is not live | [Agents.md](./Agents.md) |
 | UI | Streamlit | [UI.md](./UI.md) |
 | Monitoring | Evidently AI | [Monitoring.md](./Monitoring.md) |
 | Infra | Managed free-cloud profile; local Docker Compose reference (Oracle VM scripts are optional legacy helpers) | [Deployment.md](./Deployment.md), [FREE_CLOUD_SETUP.md](./FREE_CLOUD_SETUP.md) |
