@@ -25,7 +25,7 @@ A production-pattern MLOps platform that covers the complete lifecycle from raw 
 - **Demand forecasting** — LightGBM model predicting pickup volume per taxi zone per time window
 - **ETA prediction** — trip duration model for zone-to-zone corridors
 - **Online feature serving** — Feast feature store backed by Valkey (Redis-compatible)
-- **Ops Copilot** — LangGraph agent with Groq LLM, grounded in live pipeline state via typed tools
+- **Ops Copilot** — LangGraph agent using Groq or Gemini and four bounded, read-only operational tools
 - **Drift monitoring** — Evidently AI reports with performance-decay alerting
 - **Pipeline observability** — Prefect-orchestrated jobs with persistent run history
 
@@ -55,7 +55,7 @@ flowchart LR
     PG --> PREFECT[Prefect OSS\nGitHub Actions]
 ```
 
-**Free cloud profile:** GitHub Actions triggers bounded Prefect OSS flows on a schedule. The pipeline replays the historical sample through Kafka, validates and stores trips in PostgreSQL, materializes features to Valkey, trains models, and runs Evidently drift reports. The dashboard calls the FastAPI inference endpoint on demand.
+**Free cloud profile:** GitHub Actions triggers bounded Prefect OSS flows on a schedule. The initial pipeline ingests the historical sample through Kafka, validates and stores trips in Aiven PostgreSQL, and materializes Feast features to Aiven Valkey. Later scheduled runs reconcile retained data and refresh features; training and monitoring run through their bounded flows. The dashboard calls FastAPI for predictions. The live Copilot reads operational features and records through four allowlisted tools; it does not search repository documents or use the local FAISS index.
 
 **Local Compose stack:** Redpanda · PostgreSQL 16 · Redis 7 · MLflow · Prefect · Caddy 2
 
@@ -76,7 +76,7 @@ See [Architecture.md](docs/Architecture.md) and [Decisions.md](docs/Decisions.md
 | **Inference API** | FastAPI · Render Free | FastAPI · Uvicorn |
 | **Orchestration** | Prefect OSS · GitHub Actions | Prefect |
 | **Monitoring** | Evidently AI | same |
-| **Agent** | LangGraph · Groq · FAISS | same |
+| **Agent** | LangGraph · Groq/Gemini; four read-only tools | same; FAISS is a local indexing utility only |
 | **Dashboard** | Streamlit Community Cloud | Streamlit |
 | **Reverse proxy** | — | Caddy 2 |
 | **Package manager** | uv | uv |
@@ -177,13 +177,15 @@ CI source checks run without managed credentials. Containers execute in separate
 │   ├── features/       # Feast feature repo — entities, feature views, sources
 │   ├── training/       # LightGBM/XGBoost pipelines, evaluation, MLflow logging
 │   ├── serving/        # FastAPI — prediction, feature lookup, health endpoints
-│   ├── agents/         # LangGraph Ops Copilot — Feast, MLflow, DB, FAISS tools
+│   ├── agents/         # LangGraph Ops Copilot — four read-only Feast/PostgreSQL tools; local FAISS helper is not registered
 │   ├── monitoring/     # Evidently drift analysis and report persistence
 │   └── orchestration/  # Prefect flow definitions and schedules
 ├── ui/                 # Streamlit app — map, monitoring dashboard, copilot chat
+├── docker-compose.yml
+├── docker-compose.ci.yml
+├── render.yaml
 ├── infra/
-│   ├── docker-compose.yml
-│   └── oracle-vm/      # Ampere A1 provisioning scripts (reference)
+│   └── oracle-vm/      # Historical Oracle provisioning reference scripts
 ├── scripts/            # Bootstrap, cloud config validation, diagnostics
 ├── tests/              # Unit, integration, and contract tests (pytest)
 ├── docs/               # Architecture, ADRs, database schema, runbooks

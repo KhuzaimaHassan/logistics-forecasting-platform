@@ -17,7 +17,7 @@ logistics-forecasting-platform/
 │   ├── features/         # Feast feature repository, entities & feature views
 │   ├── training/         # Baseline, LightGBM/XGBoost training pipelines & MLflow logging
 │   ├── serving/          # FastAPI prediction, feature lookup & health endpoints (src/serving/Dockerfile)
-│   ├── agents/           # LangGraph Ops Copilot with Feast, MLflow, DB, and FAISS RAG tools
+│   ├── agents/           # LangGraph Ops Copilot with four bounded, read-only Feast/PostgreSQL tools; local FAISS helper is not user-facing
 │   ├── monitoring/       # Evidently AI data & prediction drift analysis
 │   └── orchestration/    # Prefect flow definitions and schedules
 ├── ui/                   # Streamlit live map, monitoring dashboard & copilot chat (ui/Dockerfile)
@@ -45,18 +45,19 @@ logistics-forecasting-platform/
    - Local service images use the Dockerfiles under `src/` and `ui/`; the free-cloud profile deploys selected services separately.
    - Keep local images compatible with supported development architectures where upstream images allow it.
 3. **Database & Storage**:
-   - Single PostgreSQL 16 instance with distinct schemas: `raw`, `warehouse`, `feast`, `mlflow`.
+   - Local Compose uses PostgreSQL 16; the managed cloud profile uses Aiven PostgreSQL 18. The cloud MLflow registry is DagsHub, not the local PostgreSQL `mlflow` schema.
+   - Keep `raw`, `warehouse`, and `feast` schemas aligned with the active deployment profile.
    - Use precomputed numeric centroids (`centroid_lat`, `centroid_lon`) for taxi zones.
    - All predictions and monitoring reports must be logged to their respective tables (`predictions`, `monitoring_reports`).
-   - RAG index freshness is coupled to the daily rebuild schedule; if rebuild fails, the index serves the prior build's chunks aging past 14 days without further pruning, while live Copilot queries bypass RAG via Tool 5 against PostgreSQL.
+   - FAISS RAG indexing is a local developer utility only. It is not registered with the live Copilot; live questions use the four operational tools documented in `docs/Agents.md`.
 4. **Networking & Security**:
-   - Only Caddy ports `80` and `443` are exposed externally with automated TLS.
-   - Internal services (Postgres, Redis, Redpanda, FastAPI, Streamlit, MLflow) communicate exclusively over the internal Docker bridge network.
+   - In local Compose, Caddy exposes ports `80` and `443`; internal services use the Docker bridge network.
+   - The free-cloud profile uses managed providers and separate Render/Streamlit services with TLS; managed Aiven endpoints are not inside the local Docker bridge.
    - Secrets are loaded from `.env` locally and GitHub Actions secrets in CI; never commit credentials or hardcode tokens.
 5. **Git Workflow**:
    - Follow branch strategy: `main` (protected), `dev` (milestone integration), `feature/<milestone>-<name>`.
    - Commit messages must follow Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `test:`).
-   - PRs must link to milestone issues (`Closes #<id>` or `Relates to #<id>`). Details in [.agents/rules/conventions.md](file:///.agents/rules/conventions.md).
+   - PRs must link to milestone issues (`Closes #<id>` or `Relates to #<id>`). Details in [.agents/rules/conventions.md](.agents/rules/conventions.md).
 
 ---
 
@@ -96,10 +97,10 @@ docker compose down
 
 ## Documentation Pointers
 
-- System Architecture & Flow: [docs/Architecture.md](file:///docs/Architecture.md)
-- Architectural Decision Records: [docs/Decisions.md](file:///docs/Decisions.md)
-- Database Schema & Tables: [docs/Database.md](file:///docs/Database.md)
-- Deployment & Compose Topology: [docs/Deployment.md](file:///docs/Deployment.md)
-- GitHub Milestones & CI/CD Setup: [docs/GitHub-Setup.md](file:///docs/GitHub-Setup.md)
-- Local Environment Setup: [docs/Environment-Setup.md](file:///docs/Environment-Setup.md)
-- Project Roadmap & Phases: [docs/Roadmap.md](file:///docs/Roadmap.md)
+- System Architecture & Flow: [docs/Architecture.md](docs/Architecture.md)
+- Architectural Decision Records: [docs/Decisions.md](docs/Decisions.md)
+- Database Schema & Tables: [docs/Database.md](docs/Database.md)
+- Deployment & Compose Topology: [docs/Deployment.md](docs/Deployment.md)
+- GitHub Milestones & CI/CD Setup: [docs/GitHub-Setup.md](docs/GitHub-Setup.md)
+- Local Environment Setup: [docs/Environment-Setup.md](docs/Environment-Setup.md)
+- Project Roadmap & Phases: [docs/Roadmap.md](docs/Roadmap.md)

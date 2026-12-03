@@ -103,8 +103,9 @@ vectorizer is a deterministic normalized hashing vectorizer; FastEmbed can be
 used when installed. The retriever loads the saved `RAG_INDEX_DIR` (default
 `artifacts/rag_index`) when present. If unavailable, it builds an in-memory
 index from documentation and monitoring architecture with MLflow and pipeline
-database ingestion disabled. If FAISS retrieval is unavailable, the tool scans
-Markdown sections directly.
+database ingestion disabled. If FAISS retrieval is unavailable, the local search
+helper scans Markdown sections directly. This fallback remains local and is not
+part of the live Copilot registry.
 
 The local helper can return up to 10 matches, with three by default, including
 relevance score and provenance metadata. It is not in the live LangGraph tool

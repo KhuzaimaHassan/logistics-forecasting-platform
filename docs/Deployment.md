@@ -65,5 +65,5 @@ The deployment pipeline is automated via `.github/workflows/deploy.yml`:
 ## 7. Resolved & Open Questions
  
 - **Swap space:** Automated via `infra/provision.sh` (2GB–4GB swapfile configured on Ubuntu ARM64 host). Resolved in Phase 0.
-- **VM Provisioning Status:** Migrated from Oracle Always Free to Hetzner Cloud CAX21 (ARM64) per ADR-027 to eliminate indefinite capacity queue blocking. Deployment executes via `infra/provision.sh` and Docker Compose.
+- **Historical VM decision:** ADR-027 selected Hetzner CAX21 after the Oracle capacity delay. ADR-028 later superseded that target with the managed free-cloud profile described above. No current deployment runs this VM provisioning path.
 
